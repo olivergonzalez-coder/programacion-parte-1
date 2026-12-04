@@ -1,0 +1,200 @@
+@page "/tickets"
+@using MesaDeAyudaBlazor.Models
+
+<h3>Mesa de Ayuda</h3>
+
+<p><b>Abiertos:</b> @Tickets.Where(t => t.Estado == "Abierto").Count() | <b>Cerrados:</b> @Tickets.Where(t => t.Estado == "Cerrado").Count()</p>
+
+<div style="display:flex; gap:20px;">
+
+    <!-- LADO IZQUIERDO: CREAR / EDITAR -->
+    <div style="width:350px;">
+        <h4>@(editando ? "Editar Ticket" : "Nuevo Ticket")</h4>
+
+        <label>Título:</label>
+        <input @bind="ticketForm.Titulo" class="form-control" />
+
+        <label>Descripción:</label>
+        <input @bind="ticketForm.Descripcion" class="form-control" />
+
+        <label>Categoría:</label>
+        <select @bind="ticketForm.CategoriaId" class="form-control">
+            <option value="0">Selecciona...</option>
+            @foreach (var c in Categorias)
+            {
+                <option value="@c.Id">@c.Nombre</option>
+            }
+        </select>
+
+        <label>Estado:</label>
+        <select @bind="ticketForm.Estado" class="form-control">
+            <option value="Abierto">Abierto</option>
+            <option value="Cerrado">Cerrado</option>
+        </select>
+
+        <br />
+        <button class="btn btn-primary" @onclick="Guardar">Guardar</button>
+        @if (editando)
+        {
+            <button class="btn btn-secondary" @onclick="CancelarEditar">Cancelar</button>
+        }
+
+        @if (!string.IsNullOrEmpty(mensajeError))
+        {
+            <p style="color:red">@mensajeError</p>
+        }
+    </div>
+
+    <!-- LADO DERECHO: LISTA Y FILTRO -->
+    <div style="flex:1;">
+        <label>Filtrar por Categoría:</label>
+        <select @bind="filtroCategoriaId" class="form-control" style="width:200px;">
+            <option value="0">Todas</option>
+            @foreach (var c in Categorias)
+            {
+                <option value="@c.Id">@c.Nombre</option>
+            }
+        </select>
+        <br />
+
+        <table class="table table-bordered">
+            <thead>
+                <tr>
+                    <th>Título</th>
+                    <th>Categoría</th>
+                    <th>Estado</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var t in TicketsFiltrados)
+                {
+                    <tr>
+                        <td>@t.Titulo</td>
+                        <td>@Categorias.FirstOrDefault(c => c.Id == t.CategoriaId)?.Nombre</td>
+                        <td>@t.Estado</td>
+                        <td>
+                            <button class="btn btn-sm btn-warning" @onclick="() => Editar(t)">Editar</button>
+                            @if (t.Estado == "Abierto")
+                            {
+                                <button class="btn btn-sm btn-success" @onclick="() => CambiarEstado(t)">Cerrar</button>
+                            }
+                            else
+                            {
+                                <button class="btn btn-sm btn-info" @onclick="() => CambiarEstado(t)">Abrir</button>
+                            }
+                            <button class="btn btn-sm btn-danger" @onclick="() => Eliminar(t)">Eliminar</button>
+                            <button class="btn btn-sm btn-secondary" @onclick="() => VerDetalle(t)">Ver</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        @if (ticketSeleccionado != null)
+        {
+            <div style="border:1px solid #ccc; padding:10px;">
+                <h5>Detalle del Ticket @ticketSeleccionado.Id</h5>
+                <p><b>Título:</b> @ticketSeleccionado.Titulo</p>
+                <p><b>Descripción:</b> @ticketSeleccionado.Descripcion</p>
+                <p><b>Estado:</b> @ticketSeleccionado.Estado</p>
+                <p><b>Categoría:</b> @Categorias.FirstOrDefault(c => c.Id == ticketSeleccionado.CategoriaId)?.Nombre</p>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    List<Categoria> Categorias = new()
+    {
+        new Categoria { Id = 1, Nombre = "Redes" },
+        new Categoria { Id = 2, Nombre = "Soporte Técnico" },
+        new Categoria { Id = 3, Nombre = "Software" },
+        new Categoria { Id = 4, Nombre = "Hardware" }
+    };
+
+    List<Ticket> Tickets = new()
+    {
+        new Ticket { Id = 1, Titulo = "Sin acceso a Internet", Descripcion = "No hay internet en oficina", CategoriaId = 1, Estado = "Abierto" },
+        new Ticket { Id = 2, Titulo = "Impresora no funciona", Descripcion = "No imprime", CategoriaId = 2, Estado = "Abierto" },
+        new Ticket { Id = 3, Titulo = "Error en sistema", Descripcion = "Error 500", CategoriaId = 3, Estado = "Abierto" },
+        new Ticket { Id = 4, Titulo = "Teclado dañado", Descripcion = "Teclas no funcionan", CategoriaId = 4, Estado = "Cerrado" }
+    };
+
+    Ticket ticketForm = new();
+    Ticket? ticketSeleccionado;
+    Ticket? ticketEnEdicion;
+    bool editando = false;
+    int filtroCategoriaId = 0;
+    int siguienteId = 5;
+    string mensajeError = "";
+
+    List<Ticket> TicketsFiltrados =>
+        filtroCategoriaId == 0 ? Tickets : Tickets.Where(t => t.CategoriaId == filtroCategoriaId).ToList();
+
+    void Guardar()
+    {
+        try
+        {
+            mensajeError = "";
+            if (editando && ticketEnEdicion != null)
+            {
+                ticketEnEdicion.Actualizar(ticketForm.Titulo, ticketForm.Descripcion, ticketForm.CategoriaId, ticketForm.Estado);
+            }
+            else
+            {
+                var nuevo = new Ticket
+                {
+                    Id = siguienteId++,
+                    Titulo = ticketForm.Titulo,
+                    Descripcion = ticketForm.Descripcion,
+                    CategoriaId = ticketForm.CategoriaId,
+                    Estado = ticketForm.Estado
+                };
+                if (string.IsNullOrWhiteSpace(nuevo.Titulo)) throw new Exception("El título es obligatorio");
+                Tickets.Add(nuevo);
+            }
+            ticketForm = new();
+            editando = false;
+        }
+        catch (Exception ex)
+        {
+            mensajeError = ex.Message;
+        }
+    }
+
+    void Editar(Ticket t)
+    {
+        editando = true;
+        ticketEnEdicion = t;
+        ticketForm = new Ticket
+        {
+            Titulo = t.Titulo,
+            Descripcion = t.Descripcion,
+            CategoriaId = t.CategoriaId,
+            Estado = t.Estado
+        };
+    }
+
+    void CancelarEditar()
+    {
+        editando = false;
+        ticketForm = new();
+    }
+
+    void CambiarEstado(Ticket t)
+    {
+        if (t.Estado == "Abierto") t.Cerrar();
+        else t.Abrir();
+    }
+
+    void Eliminar(Ticket t)
+    {
+        Tickets.Remove(t);
+    }
+
+    void VerDetalle(Ticket t)
+    {
+        ticketSeleccionado = t;
+    }
+}
