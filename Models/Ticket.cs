@@ -24,7 +24,8 @@ public class Ticket
         if (string.IsNullOrWhiteSpace(titulo)) throw new Exception("El título es obligatorio");
         if (string.IsNullOrWhiteSpace(descripcion)) throw new Exception("La descripción es obligatoria");
         if (categoriaId <= 0) throw new Exception("Debes elegir una categoría");
-        if (estado != "Abierto" && estado != "Cerrado") throw new Exception("El estado debe ser Abierto o Cerrado");
+        // if (estado != "Abierto" && estado != "Cerrado") throw new Exception("El estado debe ser Abierto o Cerrado"); 
+        
 
         Titulo = titulo.Trim();
         Descripcion = descripcion.Trim();

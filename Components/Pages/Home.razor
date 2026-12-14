@@ -18,6 +18,13 @@
     <option value="0">-- Elige categoría --</option>
     @foreach (var c in categorias) { <option value="@c.Id">@c.Nombre</option> }
 </select>
+
+<label>Estado:</label>
+<select @bind="estado" class="form-control">
+    <option value="Abierto">Abierto</option>
+    <option value="Cerrado">Cerrado</option>
+</select>
+
 <br />
 <button class="btn btn-primary" @onclick="Guardar">Guardar</button>
 @if (editando) { <button class="btn btn-secondary" @onclick="CancelarEditar">Cancelar</button> }
@@ -87,6 +94,7 @@ else
     List<Categoria> categorias = new();
     Ticket? seleccionado, ticketAEliminar;
     string titulo = "", descripcion = "", mensaje = "", error = "";
+    string estado = "Abierto";
     int categoriaId, total, abiertos, cerrados;
     string? filtroEstado;
     int filtroCategoria;
@@ -108,39 +116,40 @@ else
         catch (Exception ex) { error = "Error al conectar con la base: " + ex.Message; }
     }
 
-  async Task Guardar()
-{
-    error = ""; mensaje = "";
-    if (string.IsNullOrWhiteSpace(titulo))
-    { error = "Debes escribir un título."; return; }
-    if (string.IsNullOrWhiteSpace(descripcion))
-    { error = "Debes escribir una descripción."; return; }
-    if (categoriaId == 0)
-    { error = "Debes elegir una categoría."; return; }
-    try
-    { error = ""; mensaje = "";
+    async Task Guardar()
+    {
+        error = ""; mensaje = "";
+        if (string.IsNullOrWhiteSpace(titulo))
+        { error = "Debes escribir un título."; return; }
+        if (string.IsNullOrWhiteSpace(descripcion))
+        { error = "Debes escribir una descripción."; return; }
+        if (categoriaId == 0)
+        { error = "Debes elegir una categoría."; return; }
+        try
+        {
+            error = ""; mensaje = "";
             if (editando)
             {
                 var t = tickets.First(x => x.Id == idEditando);
-                t.Actualizar(titulo, descripcion, categoriaId);
+                t.Actualizar(titulo, descripcion, categoriaId, estado);
                 await Service.ActualizarAsync(t);
                 mensaje = "Ticket actualizado con éxito.";
             }
             else
             {
-                var nuevo = new Ticket { Titulo = titulo, Descripcion = descripcion, CategoriaId = categoriaId };
+                var nuevo = new Ticket { Titulo = titulo, Descripcion = descripcion, CategoriaId = categoriaId, Estado = estado };
                 await Service.CrearAsync(nuevo);
                 mensaje = "Ticket creado con éxito.";
             }
-            titulo = ""; descripcion = ""; categoriaId = 0; editando = false;
+            titulo = ""; descripcion = ""; categoriaId = 0; estado = "Abierto"; editando = false;
             await Cargar();
         }
         catch (Exception ex) { error = ex.Message; }
     }
 
     void Seleccionar(Ticket t) => seleccionado = t;
-    void EmpezarEditar(Ticket t) { editando = true; idEditando = t.Id; titulo = t.Titulo; descripcion = t.Descripcion; categoriaId = t.CategoriaId; seleccionado = t; }
-    void CancelarEditar() { editando = false; titulo = ""; descripcion = ""; }
+    void EmpezarEditar(Ticket t) { editando = true; idEditando = t.Id; titulo = t.Titulo; descripcion = t.Descripcion; categoriaId = t.CategoriaId; estado = t.Estado; seleccionado = t; }
+    void CancelarEditar() { editando = false; titulo = ""; descripcion = ""; estado = "Abierto"; }
     async Task CerrarTicket(Ticket t) { try { await Service.CerrarAsync(t); mensaje = "Ticket cerrado."; await Cargar(); seleccionado = tickets.FirstOrDefault(x => x.Id == t.Id); } catch (Exception ex) { error = ex.Message; } }
     void PedirConfirmar(Ticket t) => ticketAEliminar = t;
     async Task ConfirmarEliminar() { if (ticketAEliminar != null) { await Service.EliminarAsync(ticketAEliminar.Id); if (seleccionado?.Id == ticketAEliminar.Id) seleccionado = null; ticketAEliminar = null; mensaje = "Ticket eliminado."; await Cargar(); } }

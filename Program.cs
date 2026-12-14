@@ -3,6 +3,7 @@ using MesaDeAyudaBlazor.Components;
 using MesaDeAyudaBlazor.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.WebHost.UseStaticWebAssets();
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
